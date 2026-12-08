@@ -58,6 +58,22 @@ describe("POST /api/bookings", () => {
 });
 
 describe("GET /api/bookings", () => {
+  it("filters by lead_id", async () => {
+    const leadId = new mongoose.Types.ObjectId();
+    await Booking.create({ account_id: accountId, lead_id: leadId, booking_date: new Date() });
+    await Booking.create({ account_id: accountId, lead_id: new mongoose.Types.ObjectId(), booking_date: new Date() });
+
+    const res = await request(app).get(`/api/bookings?lead_id=${leadId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.bookings).toHaveLength(1);
+    expect(String(res.body.bookings[0].lead_id)).toBe(String(leadId));
+  });
+
+  it("rejects an invalid lead_id", async () => {
+    const res = await request(app).get("/api/bookings?lead_id=nope");
+    expect(res.status).toBe(400);
+  });
+
   it("returns paginated bookings", async () => {
     await Booking.create({
       account_id: accountId,

@@ -31,6 +31,10 @@ const BookingSchema = new mongoose.Schema(
     meeting_url: { type: String, default: null },
     end_date: { type: Date, default: null },
     rescheduled_from_uid: { type: String, default: null },
+    fathom_share_url: { type: String, default: null },
+    fathom_title: { type: String, default: null },
+    fathom_summary: { type: String, default: null },
+    fathom_recorded_at: { type: Date, default: null },
   },
   { collection: "bookings", timestamps: true, versionKey: false },
 );
@@ -42,5 +46,6 @@ BookingSchema.index({ outbound_lead_id: 1 });
 BookingSchema.index({ account_id: 1, utm_source: 1 });
 BookingSchema.index({ calendly_event_uri: 1 }, { sparse: true });
 BookingSchema.index({ calcom_uid: 1 }, { unique: true, sparse: true });
+BookingSchema.index({ account_id: 1, fathom_recording_id: 1 }, { sparse: true });
 
 module.exports = mongoose.model("Booking", BookingSchema);

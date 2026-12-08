@@ -233,3 +233,72 @@ Send email invitations to onboard new clients or team members. Invitations are s
 | POST   | /               | Admin  | Create invitation and send email (role 0 only)    |
 | GET    | /:token         | Public | Validate an invitation token                      |
 | POST   | /:token/accept  | Public | Accept invitation, create user/account, return JWT |
+
+## Fathom call recordings
+
+Connect Fathom once per account. When a recorded call's content is ready,
+Fathom posts a webhook. The call is matched to a lead and booking by invitee
+email, and the recording link and Fathom's AI summary are attached to that
+booking. LeadDetail shows them in a "Call recordings" card. The card stays
+hidden until a lead has a recording.
+
+**Matching.** Only the external invitees count, and the recorder is always
+excluded. If Fathom flags no one as external, every invitee except the recorder
+counts.
+
+1. A booking that already has this `recording_id` is reused, so a redelivered
+   webhook updates the same booking.
+2. Otherwise the call attaches to the account's booking with that email whose
+   date is nearest the recording, within ±7 days, skipping cancelled bookings.
+3. Otherwise the CRM looks for a lead with that email, in `email` or
+   `emails[]`, and uses that lead's nearest booking.
+4. If the lead has no booking, a `completed` booking is created for it.
+5. If nothing matches, the call is logged and skipped.
+
+Emails match exactly and ignore case.
+
+**Summary.** The summary is read from `default_summary.markdown_formatted` in
+the webhook payload. If the payload has none, it is fetched from
+`GET /recordings/:id/summary`. If that fetch fails, the link is still attached.
+
+**Security.** The API key and the Fathom-minted `whsec_` webhook secret are
+stored encrypted (`ENCRYPTED_FIELDS`) and are never returned to the client.
+Deliveries are verified Svix-style: HMAC-SHA256 over
+`webhook-id.webhook-timestamp.rawBody`, with a 5-minute timestamp tolerance and
+a timing-safe comparison. Only `http(s)` links in a summary are rendered as
+links. Fathom response bodies are never logged.
+
+**Caveat.** Fathom does not document the webhook body itself. The handler reads
+the documented `Meeting` shape (`recording_id`, `url`, `share_url`,
+`calendar_invitees[]`, `recorded_by`, `default_summary`) and tolerates missing
+fields.
+
+### Files (backend — `quddify-crm`)
+
+- `models/Account.js`: `fathom` subdocument (api_key, webhook_id, webhook_secret, enabled, connected_at). The key and secret are in `ENCRYPTED_FIELDS`
+- `models/Booking.js`: `fathom_share_url`, `fathom_title`, `fathom_summary`, `fathom_recorded_at`, alongside the existing `fathom_recording_url` and `fathom_recording_id`, plus an index on `{ account_id, fathom_recording_id }`
+- `services/fathomClient.js`: `X-Api-Key` client for `createWebhook`, `deleteWebhook` and `getSummary`, with errors that expose only the HTTP status
+- `services/fathomMeeting.js`: `verifyFathomSignature`, `normalizeFathomMeeting` and `attachFathomMeeting` (the matching)
+- `services/fathomMeeting.test.js`
+- `routes/fathom.js` + `schemas/fathom.js`: status, connect and disconnect
+- `routes/fathom.test.js`
+- `routes/fathom-webhook.js`: verifies the signature, acknowledges with 200, then attaches asynchronously
+- `routes/fathom-webhook.test.js`
+- `routes/bookings.js`: new `lead_id` filter on `GET /api/bookings`
+- `index.js`: mounts both routes. The webhook is mounted before `express.json()` so the raw body is captured
+
+### Files (frontend — `apps/dm-setting`)
+
+- `src/hooks/useFathom.ts`: status, connect, disconnect and `useLeadRecordings`
+- `src/components/integrations/FathomCard.tsx` + test: paste an API key to connect, or disconnect. Shows how many recordings have been attached. Before connecting, a "Copy setup prompt for Claude" button copies `FATHOM_SETUP_PROMPT`: Claude, using browser access, opens Fathom → Settings → API Access, creates the key and returns it. The prompt tells Claude not to create a webhook, because the CRM registers its own
+- `src/components/leads/CallRecordingsCard.tsx` + test: a Watch link plus a collapsible summary, rendered from a small safe subset of markdown
+- `src/pages/Integrations.tsx`: renders the Fathom card
+- `src/pages/LeadDetail.tsx`: renders the recordings card below the Deal card
+
+### API Routes
+
+- `GET /api/fathom/status`: returns `{ connected, has_api_key, webhook_registered, webhook_url, connected_at, recordings_attached }`
+- `POST /api/fathom/connect`: body `{ api_key }`. Registers a Fathom webhook (`my_recordings` + `shared_external_recordings`, summary included). A bad key returns 400 and stores nothing. A reconnect deletes the previous webhook
+- `DELETE /api/fathom`: deletes the webhook on Fathom (best effort) and clears the connection
+- `POST /fathom-webhook/:accountId`: public and signature-verified. Receives "new meeting content ready"
+- `GET /api/bookings?lead_id=<id>`: bookings for one lead

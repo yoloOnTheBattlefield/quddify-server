@@ -35,6 +35,8 @@ const zernioRoutes = require("./routes/zernio");
 const contentAnalyticsRoutes = require("./routes/content-analytics");
 const zernioWebhookRoutes = require("./routes/zernio-webhook");
 const calcomWebhookRoutes = require("./routes/calcom-webhook");
+const fathomRoutes = require("./routes/fathom");
+const fathomWebhookRoutes = require("./routes/fathom-webhook");
 const igWebhookRoutes = require("./routes/instagram-webhook");
 const igConversationRoutes = require("./routes/ig-conversations");
 const igOAuthRoutes = require("./routes/instagram-oauth");
@@ -131,6 +133,20 @@ app.use(
     },
   }),
   calcomWebhookRoutes,
+);
+
+// Fathom webhook — the signature covers the exact bytes Fathom sent
+app.use(
+  "/fathom-webhook",
+  webhookLimiter,
+  cors({ origin: true, credentials: false }),
+  express.json({
+    limit: "5mb",
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    },
+  }),
+  fathomWebhookRoutes,
 );
 
 // Stripe webhook — needs raw body for signature verification
@@ -294,6 +310,7 @@ app.use("/api/manychat", webhookLimiter, manychatRoutes);
 app.use("/api/comment-rules", commentRuleRoutes);
 app.use("/api/agent", agentRoutes);
 app.use("/api/zernio", zernioRoutes);
+app.use("/api/fathom", fathomRoutes);
 app.use("/api/content-analytics", contentAnalyticsRoutes);
 app.use("/api/ig-conversations", igConversationRoutes);
 app.use("/api/instagram", igOAuthRoutes);

@@ -66,6 +66,15 @@ const AccountSchema = new mongoose.Schema(
       enabled: { type: Boolean, default: false },
       connected_at: { type: Date, default: null },
     },
+    // Fathom — call recorder. A webhook attaches each recording and its summary
+    // to the matching booking.
+    fathom: {
+      api_key: { type: String, default: null },
+      webhook_id: { type: String, default: null },
+      webhook_secret: { type: String, default: null },
+      enabled: { type: Boolean, default: false },
+      connected_at: { type: Date, default: null },
+    },
     ig_proxy: { type: String, default: null },
     apify_token: { type: String, default: null },
     replicate_token: { type: String, default: null },
@@ -96,6 +105,8 @@ const ENCRYPTED_FIELDS = [
   "zernio.api_key",
   "zernio.webhook_secret",
   "calcom.webhook_secret",
+  "fathom.api_key",
+  "fathom.webhook_secret",
   "stripe_webhook_secret",
   "telegram_bot_token",
 ];
