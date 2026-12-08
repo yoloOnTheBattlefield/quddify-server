@@ -192,9 +192,6 @@ router.get("/", async (req, res) => {
     const linkSentCount = leads.filter((l) => l.link_sent_at).length;
     const linkSentRate =
       totalContacts > 0 ? round2((linkSentCount / totalContacts) * 100) : 0;
-    const linkClickedCount = leads.filter((l) => l.link_clicked_at).length;
-    const linkClickedRate =
-      linkSentCount > 0 ? round2((linkClickedCount / linkSentCount) * 100) : 0;
     const bookedCount = leads.filter((l) => l.booked_at).length;
     const bookingRate =
       linkSentCount > 0 ? round2((bookedCount / linkSentCount) * 100) : 0;
@@ -219,8 +216,6 @@ router.get("/", async (req, res) => {
       repliedRate,
       linkSentCount,
       linkSentRate,
-      linkClickedCount,
-      linkClickedRate,
       bookedCount,
       bookingRate,
       ghostedCount,
